@@ -16,7 +16,7 @@ text = "\n".join(lines) + "\n\n"
 
 print(text); out = pathlib.Path("out"); out.mkdir(exist_ok=True)
 finger = hashlib.sha256(json.dumps(sorted([k, a, c] for k, a, c in rows), sort_keys=True).encode()).hexdigest()[:12]
-(out / f"{env}.fingerprint").write_text(finger)
+(out / f"{env}.fingerprint").write_text(finger); (out / f"{env}.changes").write_text(str(len(rows)))
 with (out / "summary.md").open("a", encoding="utf-8") as f: f.write(text)
 if os.environ.get("GITHUB_STEP_SUMMARY"):
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f: f.write(text)

@@ -46,6 +46,8 @@ locals {
     plan        = ["${var.repo}:pull_request", "${var.repo}:ref:refs/heads/main"]
     deploy-dev  = ["${var.repo}:ref:refs/heads/main"]
     deploy-prod = ["${var.repo}:environment:production"]
+    load-dev    = ["${var.repo}:ref:refs/heads/main"]
+    load-prod   = ["${var.repo}:environment:production"]
   }
   envs = { plan = ["dev", "prod"], deploy-dev = ["dev"], deploy-prod = ["prod"] }
 }
@@ -166,14 +168,41 @@ data "aws_iam_policy_document" "write" {
 }
 
 resource "aws_iam_role_policy" "read" {
-  for_each = aws_iam_role.ci
+  for_each = local.envs
   name     = "read"
-  role     = each.value.id
+  role     = aws_iam_role.ci[each.key].id
   policy   = data.aws_iam_policy_document.read[each.key].json
 }
 resource "aws_iam_role_policy" "write" {
   for_each = data.aws_iam_policy_document.write
   name     = "write"
+  role     = aws_iam_role.ci[each.key].id
+  policy   = each.value.json
+}
+
+# Loading (Episode 7). Reads the files as they arrived, writes the finished tables, and changes no settings.
+data "aws_iam_policy_document" "load" {
+  for_each = { load-dev = "dev", load-prod = "prod" }
+  statement {
+    sid       = "ReadWhatArrived"
+    actions   = ["s3:ListBucket", "s3:GetBucketLocation", "s3:GetObject"]
+    resources = ["arn:aws:s3:::mabega-${each.value}-*-${var.suffix}", "arn:aws:s3:::mabega-${each.value}-*-${var.suffix}/*"]
+  }
+  statement {
+    sid       = "WriteTheTables"
+    actions   = ["s3:PutObject"]
+    resources = ["arn:aws:s3:::mabega-${each.value}-warehouse-${var.suffix}/*"]
+  }
+  statement {
+    sid     = "AskAthena"
+    actions = ["athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults", "glue:GetDatabase", "glue:GetTable", "glue:GetTables", "glue:GetPartitions"]
+    resources = ["arn:aws:athena:eu-north-1:${local.account}:workgroup/mabega-${each.value}", "arn:aws:glue:eu-north-1:${local.account}:catalog",
+    "arn:aws:glue:eu-north-1:${local.account}:database/mabega_${each.value}", "arn:aws:glue:eu-north-1:${local.account}:table/mabega_${each.value}/*"]
+  }
+}
+resource "aws_iam_role_policy" "load" {
+  for_each = data.aws_iam_policy_document.load
+  name     = "load"
   role     = aws_iam_role.ci[each.key].id
   policy   = each.value.json
 }

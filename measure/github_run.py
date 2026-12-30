@@ -73,6 +73,12 @@ def run_log(rid):
         if c == 0 and len(o) > 200: break
         time.sleep(WAIT)
     return o
+def why(rid):
+    """Only the lines of the jobs that failed"""
+    o = re.sub(r"\x1b\[[0-9;]*m", "", gh("run", "view", str(rid), "--repo", full(), "--log-failed", ok=None)[1])
+    keep_ = [re.sub(r"^(\S+)\t.*?\d\dZ ", r"\1: ", l) for l in o.splitlines() if "Post Run" not in l and "actions/checkout" not in l]
+    return "\n".join(keep_[-60:])
+
 def bits(log_, pattern): return [re.sub(r"^.*?\d\dZ\s", "", l).strip() for l in log_.splitlines() if re.search(pattern, l)]
 
 
@@ -146,7 +152,7 @@ def s_first():
     """The first deploy: dev by itself, production after your approval"""
     b = ids("deploy.yml"); t = time.time(); gh("workflow", "run", "deploy.yml", "--repo", full(), "--ref", "main"); rid = new_run("deploy.yml", b, "Deploy"); f = finish(rid, approve=True)
     keep_result("Ep5: the first deploy", f"{jobs_line(f)}. It waited {f['waited']} s for you. {time.time() - t:.0f} s in all"); l = run_log(rid); keep_result("Ep5: the first deploy said", bits(l, r"Apply complete|to add, \d+ to change|\bsub: "))
-    if f["result"] != "success": say("\n".join(l.splitlines()[-60:])); raise RuntimeError("the first deploy didn't finish")
+    if f["result"] != "success": say(why(rid)); raise RuntimeError("the first deploy didn't finish")
 
 def s_facts():
     """The 47 facts, on what GitHub built"""
@@ -181,14 +187,14 @@ def s_change():
     rid = new_run("pull_request.yml", b, "the checks"); f = finish(rid); keep_result("Ep5: a pull request with a typing mistake", jobs_line(f)); keep_result("Ep5: what it said", bits(run_log(rid), r"Unsupported argument|Did you mean|not expected here|^.*\"description\"\?")[:6])
     git("checkout", "main", "--", FILE); edit(OLD, NEW); run(lib.TERRAFORM, "fmt", str(REPO / FILE)); b = commit(n, "Fix the typing mistake"); rid = new_run("pull_request.yml", b, "the checks"); f = finish(rid)
     keep_result("Ep5: the same pull request, repaired", jobs_line(f)); l = run_log(rid); keep_result("Ep6: the token's name for a pull request", bits(l, r"\bsub: ")); keep_result("Ep5: Checkov", bits(l, r"Passed checks")); keep_result("Ep5: the comment on it", "\n" + comment(S["pr1"]))
-    if f["result"] != "success": say("\n".join(l.splitlines()[-60:])); raise RuntimeError("the checks didn't pass, so it can't be merged")
+    if f["result"] != "success": say(why(rid)); raise RuntimeError("the checks didn't pass, so it can't be merged")
 
 def s_merge():
     """Merge it: dev, then production after your approval"""
     print(f"\n   Look at the pull request first:  https://github.com/{full()}/pull/{S['pr1']}")
     if not yes("Merge it? GitHub then changes dev, and asks you before production."): raise SystemExit("Stopped. Run the same command to carry on.")
     b = ids("deploy.yml"); t = time.time(); again = ghj("pr", "view", S["pr1"], "--repo", full(), "--json", "state")["state"] == "MERGED"
-    gh("workflow", "run", "deploy.yml", "--repo", full(), "--ref", "main") if again else gh("pr", "merge", S["pr1"], "--repo", full(), "--squash", "--delete-branch"); rid = new_run("deploy.yml", b, "Deploy"); f = finish(rid, approve=True)
+    gh("workflow", "run", "deploy.yml", "--repo", full(), "--ref", "main") if again else gh("pr", "merge", S["pr1"], "--repo", full(), "--squash", "--delete-branch", "--author-email", f"{S['user_id']}+{S['owner']}@users.noreply.github.com"); rid = new_run("deploy.yml", b, "Deploy"); f = finish(rid, approve=True)
     keep_result("Ep5: merged and deployed", f"{jobs_line(f)}. It waited {f['waited']} s for you. {time.time() - t:.0f} s from the merge to the end"); l = run_log(rid); keep_result("Ep5: that deploy said", bits(l, r"Apply complete|to add, \d+ to change")); keep_result("Ep6: the token's name before production", bits(l, r"\bsub: "))
     for e in ("dev", "prod"): d = aws("glue", "get-database", "--name", f"mabega_{e}", ok=None)[1]; keep_result(f"Ep5: {e}'s database now says", d["Database"].get("Description", "nothing") if isinstance(d, dict) else "couldn't read it")
 

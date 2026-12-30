@@ -5,6 +5,7 @@ Mabega Health's data platform as code: the sample repo for *Data Engineering, Sk
 - `infra/` the platform as Terraform modules (also reads in OpenTofu)
 - `infra/github/` the roles GitHub uses, with no stored key (Episode 6)
 - `ep04_dont_delete/` protections for a bucket that holds data
+- `contracts/`, `dags/`, `Dockerfile` what the claims promise, the nightly job for Airflow, and the box it runs in (Episode 7)
 - `dbt/` four tables and 11 tests, made by DuckDB and read by Athena
 - `by_hand/` Episode 0: the same platform by hand, with a clock and a checker
 - `MEASUREMENTS.md` every number the videos use
@@ -52,4 +53,4 @@ To use a real account instead, leave the override file out and sign in with `aws
 ## If you copy this repo to your own GitHub
 
 The workflows need an AWS account that has run `infra/bootstrap` and `infra/github`, and three settings under
-Settings > Secrets and variables > Actions: `AWS_ACCOUNT_ID`, `STATE_SUFFIX` and `BUDGET_EMAIL`. None of them is a key. The checks work without AWS.
+Settings > Secrets and variables > Actions: `AWS_ACCOUNT_ID`, `STATE_SUFFIX` and `BUDGET_EMAIL`. None of them is a key. The checks work without AWS. The daily look for drift stays off until you add a variable `DRIFT_CHECK` with the value `on`.

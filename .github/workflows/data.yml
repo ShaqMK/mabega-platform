@@ -1,0 +1,89 @@
+name: Data
+on:
+  push:
+    branches: [main]
+    paths: ["dbt/**", "Dockerfile"]
+  workflow_dispatch:
+    inputs:
+      only_dev: { type: boolean, default: false, description: Stop after dev }
+permissions:
+  contents: read
+concurrency: { group: data, cancel-in-progress: false }
+env:
+  SUFFIX: ${{ secrets.STATE_SUFFIX }}
+
+jobs:
+  image: # built once. Dev and production use this exact box
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, packages: write }
+    outputs:
+      name: ${{ steps.push.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { TOKEN: "${{ github.token }}" }
+      - id: push
+        run: |
+          name="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::12}"
+          docker build -q -t "$name" .
+          docker push -q "$name"
+          echo "name=$(docker inspect --format '{{index .RepoDigests 0}}' "$name")" >> "$GITHUB_OUTPUT"
+
+  dev:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, packages: read, id-token: write }
+    env:
+      IMAGE: ${{ needs.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - run: pip install -q duckdb==1.5.6
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/mabega-ci-load-dev
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - name: Fetch what arrived
+        run: aws s3 sync "s3://mabega-dev-landing-$SUFFIX/" landing --only-show-errors
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { TOKEN: "${{ github.token }}" }
+      - name: Build the tables and test them, in the box
+        run: mkdir -p out && docker run --rm -v "$PWD/landing:/landing:ro" -v "$PWD/out:/out" "$IMAGE"
+      - name: Publish, only because every test passed
+        run: python ci/publish.py dev out
+
+  production:
+    needs: [image, dev]
+    if: ${{ !inputs.only_dev }}
+    environment: production # read dev's numbers, then approve
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, packages: read, id-token: write }
+    env:
+      IMAGE: ${{ needs.image.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - run: pip install -q duckdb==1.5.6
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/mabega-ci-load-prod
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - name: Fetch what arrived
+        run: aws s3 sync "s3://mabega-prod-landing-$SUFFIX/" landing --only-show-errors
+      - run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: { TOKEN: "${{ github.token }}" }
+      - name: Build the tables and test them, in the box
+        run: mkdir -p out && docker run --rm -v "$PWD/landing:/landing:ro" -v "$PWD/out:/out" "$IMAGE"
+      - name: Publish, only because every test passed
+        run: python ci/publish.py prod out

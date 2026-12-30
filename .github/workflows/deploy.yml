@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths: ["infra/**"]
   workflow_dispatch:
+    inputs:
+      only_dev: { type: boolean, default: false, description: Stop after dev }
 permissions:
   contents: read
   id-token: write
@@ -35,6 +37,7 @@ jobs:
 
   plan-production:
     needs: dev
+    if: ${{ !inputs.only_dev }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
