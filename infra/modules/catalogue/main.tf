@@ -10,8 +10,8 @@ locals {
   }
 }
 resource "aws_glue_catalog_database" "this" {
-  name       = "mabega_${var.env}"
-  descripton = "Questions about these tables: ask Kerubo"
+  name        = "mabega_${var.env}"
+  description = "Questions about these tables: ask Kerubo"
 }
 resource "aws_glue_catalog_table" "this" {
   for_each      = local.tables
