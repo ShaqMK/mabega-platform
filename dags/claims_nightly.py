@@ -13,6 +13,7 @@ def claims_nightly():
     @task.bash
     def publish(): return "python ci/publish.py prod /data/out"
 
-    fetch() >> build_and_test() >> publish()
+    a = fetch()
+    a >> build_and_test() >> publish() >> a
 
 claims_nightly()

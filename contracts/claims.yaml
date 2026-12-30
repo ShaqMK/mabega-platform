@@ -13,4 +13,4 @@ schema:
       - {name: clinic_code, logicalType: string, physicalType: varchar, required: true, logicalTypeOptions: {pattern: '^C(0[1-9]|1[0-9]|20)$'}}
       - {name: visit_type, logicalType: string, physicalType: varchar, required: true, enum: [{value: consultation}, {value: lab}, {value: pharmacy}, {value: dental}, {value: optical}]}
       - {name: visit_date, logicalType: date, physicalType: date, required: true}
-      - {name: amount_ksh, logicalType: integer, physicalType: bigint, required: true, logicalTypeOptions: {minimum: 1, maximum: 50000}}
+      - {name: amount, logicalType: integer, physicalType: bigint, required: true, logicalTypeOptions: {minimum: 1, maximum: 50000}}
