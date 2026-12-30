@@ -1,5 +1,6 @@
 # The nightly job in a box: the same tools and the same models in dev and in production
 FROM python:3.13-slim
+LABEL org.opencontainers.image.description="The nightly job"
 WORKDIR /app
 COPY dbt/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
