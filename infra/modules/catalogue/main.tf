@@ -6,7 +6,7 @@ locals {
     claims         = [["claim_id", "string"], ["member_no", "string"], ["clinic_code", "string"], ["visit_date", "date"], ["visit_type", "string"], ["medicine_code", "string"], ["quantity", "int"], ["amount_ksh", "bigint"]]
     payments       = [["payment_id", "string"], ["claim_id", "string"], ["paid_date", "date"], ["amount_ksh", "bigint"]]
     clinic_month   = [["clinic_code", "string"], ["claims", "bigint"], ["amount_ksh", "bigint"]]
-    finance_report = [["claims", "bigint"], ["amount_ksh", "string"]]
+    finance_report = [["claims", "bigint"], ["amount_ksh", "bigint"]]
   }
 }
 resource "aws_glue_catalog_database" "this" {
