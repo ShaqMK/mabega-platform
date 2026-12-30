@@ -9,7 +9,10 @@ locals {
     finance_report = [["claims", "bigint"], ["amount_ksh", "bigint"]]
   }
 }
-resource "aws_glue_catalog_database" "this" { name = "mabega_${var.env}" }
+resource "aws_glue_catalog_database" "this" {
+  name       = "mabega_${var.env}"
+  descripton = "Questions about these tables: ask Kerubo"
+}
 resource "aws_glue_catalog_table" "this" {
   for_each      = local.tables
   name          = each.key
