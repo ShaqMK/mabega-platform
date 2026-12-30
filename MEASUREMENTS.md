@@ -45,3 +45,21 @@
 | 6 | Dev / production, each built by its own role | 19 things in 85.2 s / 77.0 s. Dev: 47 of 47 facts |
 | 6 | A plan by the role that can only read | 14.4 s, "No changes" |
 | 6 | Things the three roles shouldn't do | 15 of 15 refused (plan 4, dev 7, production 4) |
+
+## Episodes 5 and 6 (GitHub Actions and real AWS, 2026-12-30)
+
+| Ep | What | Result |
+|---|---|---|
+| 5 | The first deploy, from nothing | Dev 19 things, job 89 s. Production 19 things, job 97 s. 270 s in all, with 40 s waiting for approval |
+| 5 | Dev, built by GitHub, checked | 47 of 47 facts |
+| 5 | A push straight to main | Refused (GH013) |
+| 5 | A pull request with a typing mistake | Checks failed in 25 s. The plan never started |
+| 5 | Repaired | Checks 71 s, OpenTofu 29 s, plan 57 s. Comment: 1 to change in dev, 1 in production |
+| 5 | Merged | Dev 38 s, plan 29 s, waited 422 s for a person, production 39 s |
+| 5 | A tidy-up that removes a table | All checks green. Comment: 1 to destroy, with a warning. Closed, nothing deleted |
+| 5 | Checkov 3.4.20 on `infra/` | 20 findings with every check on. The 7 checks we chose all pass (22 passes) |
+| 5 | The plan changed after approval | Refused. Tested on the pretend AWS only, not on GitHub |
+| 6 | GitHub's token | Good for 5 minutes. Names the repo with its number: `repo:OWNER@ID/REPO@ID:...` |
+| 6 | A job on main | Opens the plan role and the dev role. Production's is refused |
+| 6 | The same job on a branch | All three refused |
+| 6 | Long-lived AWS keys | 0. Secrets in GitHub: 3, and none is a key |

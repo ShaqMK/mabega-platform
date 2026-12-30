@@ -129,10 +129,10 @@ def ep3():
 # ---------------------------------------------------------------- clean up: only names this repo uses
 def ours():
     A = aws("sts", "get-caller-identity")[1]["Account"]; E = ("dev", "prod")
-    f = [("bucket", x["Name"]) for x in aws("s3api", "list-buckets")[1].get("Buckets", []) if re.fullmatch(r"mabega-(demo1|demo2|demo4|demo4-new|demo4-backup|state|dev-landing|dev-warehouse|prod-landing|prod-warehouse)-[0-9a-f]{8}", x["Name"])]
+    f = [("bucket", x["Name"]) for x in aws("s3api", "list-buckets")[1].get("Buckets", []) if re.fullmatch(r"mabega-(demo1|demo2|demo4|demo4-new|demo4-backup|state|dev-landing|dev-warehouse|prod-landing|prod-warehouse|by-hand)-[0-9a-f]{8}", x["Name"])]
     f += [("workgroup", x["Name"]) for x in aws("athena", "list-work-groups")[1].get("WorkGroups", []) if x["Name"] in [f"mabega-{e}" for e in E]]
     f += [("database", x["Name"]) for x in aws("glue", "get-databases")[1].get("DatabaseList", []) if x["Name"] in [f"mabega_{e}" for e in E]]
-    f += [("role", x["RoleName"]) for x in aws("iam", "list-roles")[1].get("Roles", []) if x["RoleName"] in [f"mabega-{e}-{r}" for e in E for r in ("loader", "analyst")] + [f"mabega-ci-{r}" for r in ("plan", "deploy-dev", "deploy-prod")]]
+    f += [("role", x["RoleName"]) for x in aws("iam", "list-roles")[1].get("Roles", []) if x["RoleName"] in [f"mabega-{e}-{r}" for e in E for r in ("loader", "analyst")] + [f"mabega-ci-{r}" for r in ("plan", "deploy-dev", "deploy-prod", "load-dev", "load-prod")]]
     f += [("policy", x["PolicyName"]) for x in aws("iam", "list-policies", "--scope", "Local")[1].get("Policies", []) if x["PolicyName"] in [f"mabega-{e}-boundary" for e in E]]
     b = aws("budgets", "describe-budgets", "--account-id", A, "--region", "us-east-1", ok=None)[1]
     return f + [("budget", x["BudgetName"]) for x in ((b.get("Budgets") or []) if isinstance(b, dict) else []) if x["BudgetName"] in [f"mabega-{e}" for e in E]]
