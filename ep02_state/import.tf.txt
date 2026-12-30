@@ -1,0 +1,5 @@
+# "This bucket exists already. Write it in your notes."
+import {
+  to = aws_s3_bucket.landing
+  id = var.name
+}

@@ -1,0 +1,5 @@
+name: mabega_platform
+version: "1.0"
+profile: mabega
+models: {mabega_platform: {+materialized: external, +format: parquet}}
+vars: {month: "2026-10"}

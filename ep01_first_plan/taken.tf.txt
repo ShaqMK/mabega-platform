@@ -1,0 +1,4 @@
+# A name that somebody else in the world already has. The plan can't know that.
+resource "aws_s3_bucket" "taken" {
+  bucket = "logs"
+}

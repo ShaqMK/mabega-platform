@@ -1,0 +1,14 @@
+# State and plan files can hold secrets. They never go in the repo.
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+.work/
+.env
+.venv/
+data/landing/
+out/
+ci.tfplan
+dbt/target/
+dbt/logs/
+__pycache__/

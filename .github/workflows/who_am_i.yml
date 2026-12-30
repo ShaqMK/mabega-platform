@@ -1,0 +1,16 @@
+name: Who am I
+# Shows what GitHub's token says about a job, and which AWS roles it opens. Run it on main, then on a branch
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python3 ci/whoami.py --try-the-roles
+        env:
+          ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}

@@ -1,0 +1,1 @@
+mabega: {target: dev, outputs: {dev: {type: duckdb, path: "{{ env_var('MABEGA_DB') }}", external_root: "{{ env_var('MABEGA_OUT') }}", threads: 2}}}

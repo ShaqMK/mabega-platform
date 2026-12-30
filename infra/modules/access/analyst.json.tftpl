@@ -1,0 +1,9 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow", "Action": ["athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults"], "Resource": "arn:aws:athena:eu-north-1:${ACCOUNT}:workgroup/mabega-${ENV}"},
+    {"Effect": "Allow", "Action": ["glue:GetDatabase", "glue:GetTable", "glue:GetTables", "glue:GetPartitions"], "Resource": ["arn:aws:glue:eu-north-1:${ACCOUNT}:catalog", "arn:aws:glue:eu-north-1:${ACCOUNT}:database/mabega_${ENV}", "arn:aws:glue:eu-north-1:${ACCOUNT}:table/mabega_${ENV}/*"]},
+    {"Effect": "Allow", "Action": ["s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::${WAREHOUSE}", "arn:aws:s3:::${WAREHOUSE}/*"]},
+    {"Effect": "Allow", "Action": "s3:PutObject", "Resource": "arn:aws:s3:::${WAREHOUSE}/results/*"}
+  ]
+}

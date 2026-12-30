@@ -1,0 +1,4 @@
+module "claims" {
+  source         = "./bucket_protected"
+  name           = var.name
+}

@@ -1,0 +1,14 @@
+# Only the checks we would always stop for. All of Checkov's checks gave 20 findings on this code:
+# good questions, but some cost money and some don't fit. Read them once:  checkov -d infra --framework terraform
+framework: [terraform]
+quiet: true
+compact: true
+skip-download: true
+check:
+  - CKV_AWS_41 # a key written in the provider
+  - CKV_AWS_53 # public access to a bucket, four switches
+  - CKV_AWS_54
+  - CKV_AWS_55
+  - CKV_AWS_56
+  - CKV_AWS_62 # a policy that allows everything
+  - CKV_AWS_63 # a policy with every action

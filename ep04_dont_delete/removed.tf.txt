@@ -1,0 +1,5 @@
+# Terraform forgets these. AWS keeps them.
+removed {
+  from = module.claims
+  lifecycle { destroy = false }
+}

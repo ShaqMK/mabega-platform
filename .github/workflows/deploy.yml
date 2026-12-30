@@ -1,0 +1,78 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+    paths: ["infra/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: # two deploys never run at the same time: the second one waits
+  group: deploy
+  cancel-in-progress: false
+env:
+  TF_VAR_suffix: ${{ secrets.STATE_SUFFIX }}
+  TF_VAR_email: ${{ secrets.BUDGET_EMAIL }}
+  ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+
+jobs:
+  dev:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/mabega-ci-deploy-dev
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - run: bash ci/plan.sh dev
+      - run: bash ci/apply.sh dev
+
+  plan-production:
+    needs: dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/mabega-ci-plan
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - id: plan
+        run: bash ci/plan.sh prod
+
+  production:
+    needs: plan-production
+    if: needs.plan-production.outputs.changes != '0'
+    environment: production # stops here until a person approves
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - name: Who does GitHub say I am?
+        run: python3 ci/whoami.py
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/mabega-ci-deploy-prod
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - run: bash ci/plan.sh prod
+      - name: Apply, only if it is still the plan that was approved
+        env:
+          APPROVED: ${{ needs.plan-production.outputs.fingerprint }}
+        run: bash ci/apply.sh prod "$APPROVED"

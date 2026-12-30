@@ -1,0 +1,66 @@
+name: Pull request
+on: pull_request
+permissions:
+  contents: read
+
+jobs:
+  checks: # no cloud, no secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - name: The same style for everybody
+        run: terraform fmt -check -recursive -diff infra
+      - name: Mistakes in the code
+        run: bash ci/validate.sh terraform
+      - name: Security
+        run: pipx run --spec checkov==3.4.20 checkov -d infra --config-file .checkov.yaml
+
+  opentofu: # the same code, in the open-source fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with: { tofu_version: 1.13.13, tofu_wrapper: false }
+      - run: bash ci/validate.sh tofu
+
+  plan:
+    needs: checks
+    # A pull request from a stranger's copy never gets near AWS
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # ask GitHub for a token that says who this job is
+      pull-requests: write # write the comment
+    env:
+      TF_VAR_suffix: ${{ secrets.STATE_SUFFIX }}
+      TF_VAR_email: ${{ secrets.BUDGET_EMAIL }}
+      ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with: { terraform_version: 1.17.3, terraform_wrapper: false }
+      - name: Who does GitHub say I am?
+        run: python3 ci/whoami.py
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/mabega-ci-plan
+          aws-region: eu-north-1
+          mask-aws-account-id: true
+      - name: Plan dev and production
+        run: |
+          bash ci/plan.sh dev
+          bash ci/plan.sh prod
+      - name: Write it on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file out/summary.md
